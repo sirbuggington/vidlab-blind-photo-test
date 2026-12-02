@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind photo comparison</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='18' font-weight='700' fill='%23fff'%3E%3F%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-soft: #eceff3;
+    --ink: #11151c;
+    --muted: #4b5563;
+    --rule: #d9dfe6;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+    --accent-tint: #eff4ff;
+    --good: #15803d;
+    --good-tint: #eefaf2;
+    --warn: #b45309;
+    --warn-tint: #fef7ec;
+    --text-lg: 1.0625rem;
+    --text-md: 0.9375rem;
+    --text-sm: 0.8125rem;
+    --radius: 10px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--ink); font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(244, 245, 247, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0.85rem clamp(1rem, 3vw, 2rem);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .brand {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .step-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .step-bar {
+    width: 96px;
+    height: 4px;
+    background: var(--rule);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .step-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 220ms var(--ease);
+  }
+
+  main {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) 3.5rem;
+    flex: 1;
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    padding-bottom: 1.15rem;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 1.35rem;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    font-weight: 700;
+  }
+  .subtitle {
+    margin: 0.35rem 0 0;
+    font-size: var(--text-md);
+    color: var(--muted);
+    max-width: 60ch;
+  }
+  .ref-toggle {
+    appearance: none;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 0.55rem 0.9rem;
+    font: 600 var(--text-sm)/1.2 inherit;
+    cursor: pointer;
+    transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+  }
+  .ref-toggle:hover { background: var(--surface-soft); border-color: #bcc5d0; }
+
+  .ref-drawer {
+    margin-bottom: 1.35rem;
+    padding: 1rem 1.15rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+  }
+  .ref-drawer[hidden] { display: none; }
+  .ref-drawer-head {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0 0 0.75rem;
+  }
+  .ref-grid {
+    display: flex;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+  }
+  .ref-grid button {
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface);
+    cursor: zoom-in;
+    width: 148px;
+    height: 184px;
+  }
+  .ref-grid img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .stage {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(0.75rem, 2.2vw, 1.75rem);
+    max-width: min(100%, calc(66dvh * 18 / 16 + 1.75rem));
+    margin: 0 auto 1.35rem;
+  }
+  .photo-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .photo-mount {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    overflow: hidden;
+    aspect-ratio: 9 / 16;
+    width: 100%;
+    cursor: zoom-in;
+    padding: 0;
+    display: block;
+    transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+  }
+  .photo-mount:hover { border-color: #9aa5b4; }
+  .photo-mount.picked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18); }
+  .photo-mount img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .photo-caption {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .photo-title {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .photo-meta {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .decision-panel {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: clamp(1rem, 2.5vw, 1.45rem);
+    display: grid;
+    gap: 1.15rem;
+  }
+  .controls-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.15rem 1.75rem;
+    align-items: start;
+  }
+  .control-group {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .control-label {
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .control-help {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    margin: 0;
+  }
+  .segmented {
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    background: var(--surface-soft);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .segmented label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0.45rem 0.75rem;
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--muted);
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .segmented input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .segmented label:has(input:checked) {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 2px rgba(17, 21, 28, 0.08);
+  }
+  .segmented label:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rule);
+  }
+  .guess-echo {
+    margin: 0;
+    font-size: var(--text-md);
+    color: var(--muted);
+  }
+  .cta {
+    appearance: none;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #ffffff;
+    font: 600 var(--text-md)/1.2 inherit;
+    min-height: 44px;
+    padding: 0.65rem 1.35rem;
+    cursor: pointer;
+    transition: background-color 160ms var(--ease), opacity 160ms var(--ease);
+  }
+  .cta:hover:not(:disabled) { background: var(--accent-hover); }
+  .cta:disabled { opacity: 0.42; cursor: not-allowed; }
+
+  .reveal-banner {
+    padding: 0.9rem 1.1rem;
+    border-radius: 8px;
+    border: 1px solid var(--rule);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .reveal-banner.correct { background: var(--good-tint); border-color: #b7e4c7; }
+  .reveal-banner.swapped { background: var(--warn-tint); border-color: #f3d5a5; }
+  .reveal-verdict {
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+  .reveal-banner.correct .reveal-verdict { color: var(--good); }
+  .reveal-banner.swapped .reveal-verdict { color: var(--warn); }
+  .reveal-detail {
+    font-size: var(--text-md);
+    color: var(--ink);
+    margin: 0;
+  }
+
+  .prompt-fold {
+    border-top: 1px solid var(--rule);
+    padding-top: 0.85rem;
+  }
+  .prompt-fold summary {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .prompt-fold p {
+    margin: 0.55rem 0 0;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: 78ch;
+  }
+
+  /* Summary screen */
+  .summary-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+  }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.25rem;
+  }
+  .metric-label {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .metric-val {
+    margin: 0.35rem 0 0.2rem;
+    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-sub {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .summary-list {
+    display: grid;
+    gap: 1.25rem;
+  }
+  .summary-row {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 1.15rem;
+    display: grid;
+    gap: 0.9rem;
+  }
+  .summary-row-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+  }
+  .summary-row-head h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+  .summary-row-head span {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+  .summary-thumbs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  .summary-cell {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .summary-cell button {
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    overflow: hidden;
+    aspect-ratio: 9 / 16;
+    background: var(--surface);
+    cursor: zoom-in;
+    width: 100%;
+  }
+  .summary-cell img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .summary-cell strong { font-size: var(--text-sm); }
+  .summary-cell small { font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .lightbox {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    max-width: min(94vw, 680px);
+    max-height: 92dvh;
+    overflow: visible;
+  }
+  .lightbox::backdrop { background: rgba(17, 21, 28, 0.82); }
+  .lightbox-frame {
+    position: relative;
+    background: #0d1015;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .lightbox img {
+    display: block;
+    max-width: min(94vw, 680px);
+    max-height: 86dvh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+  .lightbox-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    border: 0;
+    border-radius: 999px;
+    width: 36px;
+    height: 36px;
+    background: rgba(17, 21, 28, 0.78);
+    color: #ffffff;
+    font: 600 1rem/1 inherit;
+    cursor: pointer;
+  }
+
+  @media (max-width: 720px) {
+    .stage { gap: 0.65rem; max-width: 100%; }
+    .controls-row { grid-template-columns: 1fr; }
+    .summary-metrics { grid-template-columns: 1fr; }
+    .summary-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .summary-cell.src-cell { display: none; }
+    .action-bar { flex-direction: column; align-items: stretch; }
+    .cta { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .step-bar-fill, .photo-mount, .ref-toggle, .segmented label, .cta { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">Blind photo test</div>
+    <div class="step-meta">
+      <span id="step-label">Product 1 of 5</span>
+      <div class="step-bar" aria-hidden="true"><div class="step-bar-fill" id="step-fill" style="width:20%"></div></div>
+    </div>
+  </div>
+</header>
+<main id="app"></main>
+<dialog class="lightbox" id="lightbox">
+  <div class="lightbox-frame">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close zoom">×</button>
+    <img id="lightbox-img" alt="Full-size preview">
+  </div>
+</dialog>
+<script>
+const ITEMS = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob("W3siaW5kZXgiOjEsIm5hbWUiOiJDb21mcnQgTWluaW1hbGlzdCBIb29kaWUiLCJ2YXJpYW50IjoiQmVycnkiLCJjYXRlZ29yeSI6IldvbWVuJ3MgY2xvdGhpbmciLCJndWlkZSI6InBob3RvLW1pcnJvci1zZWxmaWUiLCJwcm9tcHQiOiJTcG9udGFuZW91cyA5OjE2IHZlcnRpY2FsIGlQaG9uZSBtaXJyb3Itc2VsZmllIHBob3RvIG9mIGEgd29tYW4gaW4gaGVyIDIwcyB3aG8gaXMgdmlzaWJseSBkaWZmZXJlbnQgZnJvbSB0aGUgbGlzdGluZyBtb2RlbCwgd2l0aCByZWFsaXN0aWMgcHJvcG9ydGlvbnMgYW5kIGEgbmF0dXJhbCBzdGFuY2UuIFNoZSB3ZWFycyB0aGUgZXhhY3QgQmVycnkgQ29tZnJ0IE1pbmltYWxpc3QgSG9vZGllIC0gTWVnYSBmcm9tIHRoZSBsaXN0aW5nLCB3aXRoIHNpbXBsZSBuZXV0cmFsIGJvdHRvbXMuIEluIGEgbGl2ZWQtaW4gYXBhcnRtZW50IGVudHJ5d2F5LCB3aXRoIGEgc2hvZSByYWNrIGFuZCBhIGNhc3VhbGx5IGh1bmcgY29hdCBpbiB0aGUgYmFja2dyb3VuZCwgc2hlIGhvbGRzIGhlciBwaG9uZSBuYXR1cmFsbHkgaW4gZnJvbnQgb2YgaGVyIGZhY2UuIEZyYW1lIGNsb3NlbHkgZW5vdWdoIGZvciB0aGUgaG9vZGllIHRvIGRvbWluYXRlIHdoaWxlIHNob3dpbmcgaXRzIGZ1bGwgc2lsaG91ZXR0ZSwgaG9vZCwgc2xlZXZlcywgY3VmZnMsIGhlbSBhbmQga2FuZ2Fyb28gcG9ja2V0LiBNYXRjaCB0aGUgbGlzdGluZ1x1MjAxOXMgZXhhY3QgYmVycnkgY29sb3IsIG92ZXJzaXplZCBjdXQgYW5kIGRyYXBlLCBtYXRlcmlhbCwgc2VhbXMsIHN0aXRjaGluZyBhbmQgc3VidGxlIHRvbmFsIGNoZXN0IGxvZ287IHByZXNlcnZlIGl0cyBwcmVjaXNlIGxldHRlcmluZyBhbmQgcGxhY2VtZW50LiBSZWFsaXN0aWMgaVBob25lIEhEUiwgc29mdCB3aW5kb3cgZGF5bGlnaHQsIGF1dGhlbnRpYyBza2luIGFuZCBmYWJyaWMgdGV4dHVyZSwgYW5kIHNsaWdodGx5IGltcGVyZmVjdCBoYW5kaGVsZCBmcmFtaW5nLiBDYW5kaWQgYW5kIGV2ZXJ5ZGF5LCBub3QgcG9zZWQgbGlrZSBhbiBhZHZlcnRpc2VtZW50LiIsInJlZmVyZW5jZXMiOlsiYXNzZXRzL2ltZy0xYzczZDhjODQ3MmUuanBnIiwiYXNzZXRzL2ltZy0yMjM1NDVhMTk0MTcuanBnIl0sImNhbmRpZGF0ZXMiOlt7ImlkIjoiZ3B0IiwibGFiZWwiOiJHUFQgSW1hZ2UgMiIsInByb3ZpZGVyIjoiS2llIChjdXJyZW50IHNldHVwKSIsInNyYyI6ImFzc2V0cy9pbWctODE4YTZiNzU1ZmQ2LmpwZyIsImNvc3QiOjAuMDUsImVsYXBzZWQiOjkyLjIsIndpZHRoIjoxMTUyLCJoZWlnaHQiOjIwNDh9LHsiaWQiOiJ2aWRsYWIiLCJsYWJlbCI6IlZpZExhYiBJbWFnZSAxLjUiLCJwcm92aWRlciI6IlZpZExhYiBBUEkiLCJzcmMiOiJhc3NldHMvaW1nLTk3YmVkYjJjZDI4MS5qcGciLCJjb3N0IjowLjA5LCJlbGFwc2VkIjo0NDkuOSwid2lkdGgiOjExNTIsImhlaWdodCI6MjA0OH1dfSx7ImluZGV4IjoyLCJuYW1lIjoiUGFjc3VuIEthaWEgTG93IFJpc2UgQmFnZ3kgSmVhbnMiLCJ2YXJpYW50IjoiTGlnaHQgSW5kaWdvIiwiY2F0ZWdvcnkiOiJXb21lbidzIGNsb3RoaW5nIiwiZ3VpZGUiOiJwaG90by13YWlzdC1kb3duLWJvdHRvbXMiLCJwcm9tcHQiOiJDcmVhdGUgYSBzcG9udGFuZW91cyB2ZXJ0aWNhbCA5OjE2IGlQaG9uZSBVR0MgdHJ5LW9uIHBob3RvIG9mIGEgZGlmZmVyZW50IHdvbWFuIGluIGhlciAyMHMgd2VhcmluZyB0aGUgZXhhY3QgUGFjc3VuIEthaWEgVWx0aW1hdGUgTG93IFJpc2UgQmFnZ3kgSmVhbnMgZnJvbSB0aGUgbGlzdGluZywgaW4gbGlnaHQgaW5kaWdvLiBBIGZyaWVuZCBwaG90b2dyYXBocyBoZXIgc3RhbmRpbmcgbmF0dXJhbGx5IGluIGEgbGl2ZWQtaW4gYXBhcnRtZW50IGVudHJ5d2F5LCB3aXRoIGEgc21hbGwgc2hvZSByYWNrIGFuZCBldmVyeWRheSBjbHV0dGVyIGluIHRoZSBiYWNrZ3JvdW5kLiBGcmFtZSBmcm9tIHRoZSBoZW0gb2YgYSBzaW1wbGUgZml0dGVkIHRvcCB0byB0aGUgZmxvb3IsIGNyb3BwaW5nIG91dCBoZXIgZmFjZSBhbmQgdXBwZXIgYm9keSB3aGlsZSBrZWVwaW5nIGJvdGggc25lYWtlcnMgYW5kIHRoZSBmdWxsIGplYW5zIGhlbXMgdmlzaWJsZS4gVGhlIGplYW5zIGRvbWluYXRlIHRoZSBpbWFnZS4gUHJlc2VydmUgdGhlIGxpc3RpbmcncyBleGFjdCBsaWdodCBibHVlIHdhc2gsIGxvdy1yaXNlIHdhaXN0YmFuZCwgbG9vc2UgYmFnZ3kgbGVnIHNoYXBlLCBkZW5pbSB0ZXh0dXJlLCBmbHksIHBvY2tldHMsIGJlbHQgbG9vcHMsIHN0aXRjaGluZyBhbmQgbG9uZyBoZW1zOyByZXRhaW4gYW55IG9yaWdpbmFsIGJyYW5kaW5nIGV4YWN0bHkgYXMgc2hvd24sIHdpdGhvdXQgYWRkaW5nIGFueS4gVXNlIHJlYWxpc3RpYyBwcm9wb3J0aW9ucyBhbmQgbmF0dXJhbCBnYXJtZW50IGZpdCwgYXV0aGVudGljIHZpc2libGUgc2tpbiB0ZXh0dXJlLCBzb2Z0IHdpbmRvdyBkYXlsaWdodCwgcmVhbGlzdGljIGlQaG9uZSBIRFIgYW5kIHNsaWdodGx5IGltcGVyZmVjdCBoYW5kaGVsZCBmcmFtaW5nLiIsInJlZmVyZW5jZXMiOlsiYXNzZXRzL2ltZy03MzE3ZThiMDdmYmUuanBnIiwiYXNzZXRzL2ltZy02MjM5ZDQyNjRhYzIuanBnIl0sImNhbmRpZGF0ZXMiOlt7ImlkIjoiZ3B0IiwibGFiZWwiOiJHUFQgSW1hZ2UgMiIsInByb3ZpZGVyIjoiS2llIChjdXJyZW50IHNldHVwKSIsInNyYyI6ImFzc2V0cy9pbWctYzQwMDZiNDcwOTc1LmpwZyIsImNvc3QiOjAuMDUsImVsYXBzZWQiOjcyLjAsIndpZHRoIjoxMTUyLCJoZWlnaHQiOjIwNDh9LHsiaWQiOiJ2aWRsYWIiLCJsYWJlbCI6IlZpZExhYiBJbWFnZSAxLjUiLCJwcm92aWRlciI6IlZpZExhYiBBUEkiLCJzcmMiOiJhc3NldHMvaW1nLTMzY2U1NjY2N2U1Ni5qcGciLCJjb3N0IjowLjA5LCJlbGFwc2VkIjo0NTQuMSwid2lkdGgiOjExNTIsImhlaWdodCI6MjA0OH1dfSx7ImluZGV4IjozLCJuYW1lIjoiQ2hlcnJ5YmV0dHkgTWVycnkgRW1icm9pZGVyZWQgVi1OZWNrIFRvcCIsInZhcmlhbnQiOiJEYXJrIEdyZWVuIiwiY2F0ZWdvcnkiOiJXb21lbidzIGNsb3RoaW5nIiwiZ3VpZGUiOiJwaG90by1ncmFwaGljLXByaW50LWZvY3VzIiwicHJvbXB0IjoiQ3JlYXRlIGEgc3BvbnRhbmVvdXMgOToxNiB2ZXJ0aWNhbCBpUGhvbmUgdHJ5LW9uIHBob3RvIG9mIGEgd29tYW4gaW4gaGVyIDIwcyB3aXRoIHJlYWxpc3RpYyBwcm9wb3J0aW9ucywgZGlmZmVyZW50IGZyb20gYW55IGxpc3RpbmcgbW9kZWwsIHdlYXJpbmcgdGhlIGV4YWN0IERhcmtHcmVlbiB0b3AgZnJvbSB0aGUgbGlzdGluZy4gQSBmcmllbmQgcGhvdG9ncmFwaHMgaGVyIGZyb20gbmVjayB0byB1cHBlciB0aGlnaHMgaW4gYSBsaXZlZC1pbiBhcGFydG1lbnQga2l0Y2hlbiwgd2l0aCBhIGRpc2ggdG93ZWwgYW5kIGEgZmV3IGV2ZXJ5ZGF5IGl0ZW1zIHN1YnRseSB2aXNpYmxlIGJlaGluZCBoZXIuIEhlciBmYWNlIGlzIG5hdHVyYWxseSBvdXQgb2YgZnJhbWUuIFNoZSBzdGFuZHMgY29tZm9ydGFibHkgZmFjaW5nIHRoZSBjYW1lcmEsIGFybXMgcmVsYXhlZCwgd2l0aCBoYWlyIGFuZCBoYW5kcyBjbGVhciBvZiB0aGUgZnJvbnQgZGVzaWduLiBUaGUgdG9wIGZpbGxzIG1vc3Qgb2YgdGhlIGZyYW1lLCBpbmNsdWRpbmcgaXRzIGZ1bGwgaGVtIGFuZCBjdWZmczsgcGFpciBpdCB3aXRoIHNpbXBsZSBqZWFucy4gUHJlc2VydmUgdGhlIGxpc3RpbmdcdTIwMTlzIGV4YWN0IGRhcmsgZ3JlZW4gY29sb3IsIHJlbGF4ZWQgY3V0IGFuZCBuYXR1cmFsIGZpdCwgZmFicmljIHRleHR1cmUsIHN0aXRjaGluZywgZnJheWVkIFYtbmVjaywgY3VmZnMgYW5kIGxheWVyZWQgY3VydmVkIGhlbS4gRmFpdGhmdWxseSByZXByb2R1Y2UgdGhlIGZyb250IGFydHdvcms6IHBsYWlkIE0gYW5kIFJSWSB3aXRoIHRoZSBkZWNvcmF0ZWQgQ2hyaXN0bWFzIHRyZWUgcmVwbGFjaW5nIHRoZSBFLCByZWQgc2NyaXB0IENocmlzdG1hcywgc25vd2ZsYWtlcyBhbmQgaG9sbHksIG1hdGNoaW5nIHRoZSByZWZlcmVuY2UgaW4gcGxhY2VtZW50LCBzY2FsZSwgY29sb3JzIGFuZCBzdGl0Y2hpbmcuIE5vIG5lY2tsYWNlIG9ic2N1cmVzIHRoZSBkZXNpZ24uIE5hdHVyYWwgd2luZG93IGRheWxpZ2h0LCByZWFsaXN0aWMgaVBob25lIEhEUiwgYXV0aGVudGljIHNraW4gdGV4dHVyZSBhbmQgc2xpZ2h0bHkgaW1wZXJmZWN0IGhhbmRoZWxkIGZyYW1pbmcuIiwicmVmZXJlbmNlcyI6WyJhc3NldHMvaW1nLTJhMjM0Mjc0YzhlNi5qcGciLCJhc3NldHMvaW1nLWQyMzdkMjNhMjMzYy5qcGciXSwiY2FuZGlkYXRlcyI6W3siaWQiOiJncHQiLCJsYWJlbCI6IkdQVCBJbWFnZSAyIiwicHJvdmlkZXIiOiJLaWUgKGN1cnJlbnQgc2V0dXApIiwic3JjIjoiYXNzZXRzL2ltZy05M2I2OTJhZWUyMTYuanBnIiwiY29zdCI6MC4wNSwiZWxhcHNlZCI6NzIuMywid2lkdGgiOjExNTIsImhlaWdodCI6MjA0OH0seyJpZCI6InZpZGxhYiIsImxhYmVsIjoiVmlkTGFiIEltYWdlIDEuNSIsInByb3ZpZGVyIjoiVmlkTGFiIEFQSSIsInNyYyI6ImFzc2V0cy9pbWctN2Q0ZjJkMmVjNjU4LmpwZyIsImNvc3QiOjAuMDksImVsYXBzZWQiOjMwMy4zLCJ3aWR0aCI6MTE1MiwiaGVpZ2h0IjoyMDQ4fV19LHsiaW5kZXgiOjQsIm5hbWUiOiJPbGQgTmF2eSBNZW4ncyBTaGVycGEgUXVhcnRlciBaaXAiLCJ2YXJpYW50IjoiVGVkZHkgQmVhciBCcm93biIsImNhdGVnb3J5IjoiTWVuJ3MgY2xvdGhpbmciLCJndWlkZSI6Im1lbi1waG90by1ncmFwaGljLXByaW50LWZvY3VzIiwicHJvbXB0IjoiQSBzcG9udGFuZW91cyA5OjE2IHZlcnRpY2FsIGlQaG9uZSB0cnktb24gcGhvdG8gb2YgYSBkaWZmZXJlbnQgbWFuIGluIGhpcyAyMHMsIHdpdGggYSByZWFsaXN0aWMgbWFzY3VsaW5lIGJ1aWxkIGFuZCBuYXR1cmFsIHByb3BvcnRpb25zLCB3ZWFyaW5nIHRoZSBleGFjdCBPbGQgTmF2eSBtZW4ncyBTaGVycGEgUXVhcnRlciBaaXAgaW4gVGVkZHkgQmVhciBCcm93biBmcm9tIHRoZSBsaXN0aW5nLiBBIGZyaWVuZCBwaG90b2dyYXBocyBoaW0gc3RyYWlnaHQgb24gZnJvbSBqdXN0IGFib3ZlIHRoZSBjb2xsYXIgdG8gbWlkLXRoaWdoIGluIGEgbGl2ZWQtaW4gYXBhcnRtZW50IGVudHJ5d2F5LCB3aXRoIGEgc2hvZSByYWNrIGFuZCBldmVyeWRheSBpdGVtcyBzdWJ0bHkgdmlzaWJsZS4gSGlzIGZhY2UgaXMgbmF0dXJhbGx5IGNyb3BwZWQgb3V0OyBoaXMgYXJtcyByZXN0IGNvbWZvcnRhYmx5IGF0IGhpcyBzaWRlcywgaGFuZHMgY2xlYXIgb2YgdGhlIGFydHdvcmsuIFRoZSBnYXJtZW50IGRvbWluYXRlcyB0aGUgZnJhbWUsIHdpdGggaXRzIGZ1bGwgc2lsaG91ZXR0ZSwgY29sbGFyLCBzbGVldmVzIGFuZCBoZW0gdmlzaWJsZS4gTWF0Y2ggdGhlIGxpc3RpbmcgZXhhY3RseTogcGx1c2ggZGFyay1icm93biBzaGVycGEsIHJlbGF4ZWQgY3V0LCBzdGFuZCBjb2xsYXIgYW5kIHF1YXJ0ZXIgemlwcGVyLCBhbmQgdGhlIGZyb250IGJlYXItYW5kLWZvcmVzdCBzY2VuZSBpbiBpdHMgcHJlY2lzZSBwbGFjZW1lbnQsIGNvbG9ycywgc2NhbGUgYW5kIGRldGFpbCwgaW5jbHVkaW5nIHRoZSBkYXJrIGJhbmQgYmVuZWF0aCBpdC4gUHJlc2VydmUgdGhlIG1hdGVyaWFsLCBzZWFtcywgc3RpdGNoaW5nIGFuZCBmaXQgd2l0aG91dCBpbnZlbnRpbmcgZmVhdHVyZXMuIFNpbXBsZSBuZXV0cmFsIHRyb3VzZXJzIGNvbXBsZW1lbnQgdGhlIHB1bGxvdmVyLiBTb2Z0IHdpbmRvdyBkYXlsaWdodCwgcmVhbGlzdGljIGlQaG9uZSBIRFIsIGF1dGhlbnRpYyB2aXNpYmxlIHNraW4gdGV4dHVyZSBhbmQgc2xpZ2h0bHkgaW1wZXJmZWN0IGhhbmRoZWxkIGZyYW1pbmc7IGNhbmRpZCBhbmQgdW5wb3NlZC4iLCJyZWZlcmVuY2VzIjpbImFzc2V0cy9pbWctMWQzMzA5MjkxYmIzLmpwZyIsImFzc2V0cy9pbWctZWZiZTVlMDMzOWQ2LmpwZyJdLCJjYW5kaWRhdGVzIjpbeyJpZCI6ImdwdCIsImxhYmVsIjoiR1BUIEltYWdlIDIiLCJwcm92aWRlciI6IktpZSAoY3VycmVudCBzZXR1cCkiLCJzcmMiOiJhc3NldHMvaW1nLThiOGFjZGMzZTkwYy5qcGciLCJjb3N0IjowLjA1LCJlbGFwc2VkIjo4Mi4zLCJ3aWR0aCI6MTE1MiwiaGVpZ2h0IjoyMDQ4fSx7ImlkIjoidmlkbGFiIiwibGFiZWwiOiJWaWRMYWIgSW1hZ2UgMS41IiwicHJvdmlkZXIiOiJWaWRMYWIgQVBJIiwic3JjIjoiYXNzZXRzL2ltZy1jYWVmZjE1ZjM4MjEuanBnIiwiY29zdCI6MC4wOSwiZWxhcHNlZCI6NDU1LjUsIndpZHRoIjoxMTUyLCJoZWlnaHQiOjIwNDh9XX0seyJpbmRleCI6NSwibmFtZSI6IlN1cGVybWFkZSBNZW4ncyBTa2VsZXRvbiBXYWZmbGUgU3dlYXRzaGlydCIsInZhcmlhbnQiOiJCbGFjayIsImNhdGVnb3J5IjoiTWVuJ3MgY2xvdGhpbmciLCJndWlkZSI6Im1lbi1waG90by1ncmFwaGljLXByaW50LWZvY3VzIiwicHJvbXB0IjoiU3BvbnRhbmVvdXMgOToxNiB2ZXJ0aWNhbCBpUGhvbmUgdHJ5LW9uIHBob3RvIG9mIGEgbWFuIGluIGhpcyAyMHMsIGRpZmZlcmVudCBmcm9tIHRoZSBsaXN0aW5nIG1vZGVsLCB3aXRoIGEgcmVhbGlzdGljIG1hc2N1bGluZSBidWlsZCBhbmQgbmF0dXJhbCBwcm9wb3J0aW9ucywgd2VhcmluZyB0aGUgZXhhY3QgYmxhY2sgU3VwZXJtYWRlIHNrZWxldG9uIGdyYXBoaWMgd2FmZmxlIHN3ZWF0c2hpcnQgZnJvbSB0aGUgbGlzdGluZy4gSW4gYSBsaXZlZC1pbiBhcGFydG1lbnQgZW50cnl3YXkgd2l0aCBhIHNob2UgcmFjayBhbmQgYSBqYWNrZXQgaGFuZ2luZyBuZWFyYnksIGEgZnJpZW5kIHBob3RvZ3JhcGhzIGhpbSBmcm9tIG5lY2sgdG8gbWlkLXRoaWdoLCBmYWNlIG5hdHVyYWxseSBvdXQgb2YgZnJhbWUuIEhlIHN0YW5kcyByZWxheGVkLCBmYWNpbmcgdGhlIGNhbWVyYSwgYXJtcyBzbGlnaHRseSBhd2F5IGZyb20gaGlzIHNpZGVzIHNvIHRoZSBmcm9udCBhbmQgYm90aCBzbGVldmUgZ3JhcGhpY3MgYXJlIHZpc2libGU7IGhhbmRzIHN0YXkgY2xlYXIgb2YgdGhlIHByaW50LiBUaGUgc3dlYXRzaGlydCBkb21pbmF0ZXMgdGhlIGZyYW1lIHdpdGggaXRzIGZ1bGwgc2lsaG91ZXR0ZSB2aXNpYmxlLiBNYXRjaCB0aGUgbGlzdGluZyBwcmVjaXNlbHk6IGJsYWNrIHdhZmZsZSBtYXRlcmlhbCwgcmVsYXhlZCBjcmV3bmVjayBjdXQsIGxvbmcgc2xlZXZlcywgc3RpdGNoaW5nIGFuZCBoZW0sIGRpc3RyZXNzZWQgZ3JheS13aGl0ZSByaWJjYWdlIGFuZCBzcGluZSBncmFwaGljLCBjaXJjbGVkIFMgZGV0YWlsIGFuZCBzbGVldmUgYm9uZSBwcmludHMsIHByZXNlcnZpbmcgdGhlaXIgZXhhY3QgcGxhY2VtZW50LCBzY2FsZSBhbmQgdGV4dHVyZS4gUGFpciB3aXRoIHBsYWluIGRhcmsgdHJvdXNlcnMuIFNvZnQgd2luZG93IGRheWxpZ2h0LCByZWFsaXN0aWMgaVBob25lIEhEUiwgYXV0aGVudGljIHZpc2libGUgc2tpbiB0ZXh0dXJlIGFuZCBzbGlnaHRseSBpbXBlcmZlY3QgaGFuZGhlbGQgZnJhbWluZy4iLCJyZWZlcmVuY2VzIjpbImFzc2V0cy9pbWctNWM1ZGUxZTg3ZDg5LmpwZyIsImFzc2V0cy9pbWctODgzOWZlYzE1OTZjLmpwZyJdLCJjYW5kaWRhdGVzIjpbeyJpZCI6ImdwdCIsImxhYmVsIjoiR1BUIEltYWdlIDIiLCJwcm92aWRlciI6IktpZSAoY3VycmVudCBzZXR1cCkiLCJzcmMiOiJhc3NldHMvaW1nLTQ1YzM4NjJkNWRkNy5qcGciLCJjb3N0IjowLjA1LCJlbGFwc2VkIjo2OS4wLCJ3aWR0aCI6MTE1MiwiaGVpZ2h0IjoyMDQ4fSx7ImlkIjoidmlkbGFiIiwibGFiZWwiOiJWaWRMYWIgSW1hZ2UgMS41IiwicHJvdmlkZXIiOiJWaWRMYWIgQVBJIiwic3JjIjoiYXNzZXRzL2ltZy0xMDUzNTRjYWQ1NmEuanBnIiwiY29zdCI6MC4wOSwiZWxhcHNlZCI6MzAyLjksIndpZHRoIjoxMTUyLCJoZWlnaHQiOjIwNDh9XX1d"), (c) => c.charCodeAt(0))));
+const app = document.getElementById("app");
+const stepLabel = document.getElementById("step-label");
+const stepFill = document.getElementById("step-fill");
+const lightbox = document.getElementById("lightbox");
+const lightboxImg = document.getElementById("lightbox-img");
+
+let rounds = [];
+let currentIndex = 0;
+
+function initRounds() {
+  rounds = ITEMS.map((item) => {
+    const flip = Math.random() < 0.5;
+    const slots = flip ? [item.candidates[1], item.candidates[0]] : [item.candidates[0], item.candidates[1]];
+    return {
+      item,
+      slots,
+      guessVidlab: null,
+      favorite: null,
+      revealed: false,
+      showRefs: false,
+    };
+  });
+  currentIndex = 0;
+  render();
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+}
+
+function fmtCost(v) { return "$" + Number(v).toFixed(2); }
+function fmtSec(v) {
+  const n = Math.round(Number(v));
+  if (n < 60) return n + "s";
+  const m = Math.floor(n / 60), r = n % 60;
+  return r ? `${m}m ${r}s` : `${m}m`;
+}
+
+function openZoom(src, alt) {
+  lightboxImg.src = src;
+  lightboxImg.alt = alt || "Photo preview";
+  lightbox.showModal();
+}
+
+function closeZoom() {
+  lightbox.close();
+  lightboxImg.removeAttribute("src");
+}
+document.getElementById("lightbox-close").addEventListener("click", closeZoom);
+lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeZoom(); });
+
+function renderRound() {
+  const r = rounds[currentIndex];
+  const { item, slots } = r;
+  stepLabel.textContent = `Product ${currentIndex + 1} of ${rounds.length}`;
+  stepFill.style.width = `${((currentIndex + (r.revealed ? 1 : 0.4)) / rounds.length) * 100}%`;
+
+  const vidlabIndex = slots[0].id === "vidlab" ? 0 : 1;
+  const isCorrect = r.revealed && r.guessVidlab === vidlabIndex;
+  const guessText = r.guessVidlab === null
+    ? "Pick which photo you think is VidLab Image 1.5 to unlock the reveal."
+    : r.guessVidlab === 0
+      ? "Your guess: Photo A is VidLab Image 1.5, Photo B is GPT Image 2."
+      : "Your guess: Photo B is VidLab Image 1.5, Photo A is GPT Image 2.";
+
+  const favLabel = (fav) => {
+    if (fav === "tie") return "You rated them a tie.";
+    if (fav === 0 || fav === 1) return `You preferred ${slots[fav].label}.`;
+    return "";
+  };
+
+  app.innerHTML = `
+    <div class="head">
+      <div>
+        <h1>${esc(item.name)}</h1>
+        <p class="subtitle">${esc(item.variant)} · ${esc(item.category)} · Tap or click any photo to zoom</p>
+      </div>
+      <button type="button" class="ref-toggle" id="toggle-refs" aria-expanded="${r.showRefs}">
+        ${r.showRefs ? "Hide original listing photos" : "View original listing photos"}
+      </button>
+    </div>
+
+    <section class="ref-drawer" id="ref-drawer" ${r.showRefs ? "" : "hidden"}>
+      <p class="ref-drawer-head">Original TikTok Shop listing photos sent to both models</p>
+      <div class="ref-grid">
+        ${item.references.map((src, i) => `
+          <button type="button" data-zoom="${esc(src)}" data-alt="Listing reference ${i + 1}">
+            <img src="${esc(src)}" alt="Listing reference ${i + 1} of ${esc(item.name)}">
+          </button>
+        `).join("")}
+      </div>
+    </section>
+
+    <section class="stage" aria-label="Blind photo pair">
+      ${slots.map((slot, idx) => {
+        const letter = idx === 0 ? "Photo A" : "Photo B";
+        const picked = !r.revealed && r.guessVidlab === idx;
+        const title = r.revealed ? `${letter}: ${slot.label}` : letter;
+        const meta = r.revealed
+          ? `${fmtCost(slot.cost)} · ${fmtSec(slot.elapsed)} · ${slot.width}×${slot.height}`
+          : "Model hidden";
+        return `
+          <div class="photo-col">
+            <button type="button" class="photo-mount${picked ? " picked" : ""}" data-zoom="${esc(slot.src)}" data-alt="${esc(title)}">
+              <img src="${esc(slot.src)}" alt="${esc(letter)} for ${esc(item.name)}">
+            </button>
+            <div class="photo-caption">
+              <span class="photo-title">${esc(title)}</span>
+              <span class="photo-meta">${esc(meta)}</span>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </section>
+
+    <section class="decision-panel">
+      ${!r.revealed ? `
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="control-label">Which photo is VidLab Image 1.5?</span>
+            <div class="segmented" role="radiogroup" aria-label="Guess which photo is VidLab Image 1.5">
+              <label><input type="radio" name="guess" value="0"${r.guessVidlab === 0 ? " checked" : ""}>Photo A</label>
+              <label><input type="radio" name="guess" value="1"${r.guessVidlab === 1 ? " checked" : ""}>Photo B</label>
+            </div>
+            <p class="control-help">The other photo is automatically guessed as GPT Image 2.</p>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Which photo looks better? (optional)</span>
+            <div class="segmented" role="radiogroup" aria-label="Pick preferred photo">
+              <label><input type="radio" name="fav" value="0"${r.favorite === 0 ? " checked" : ""}>Photo A</label>
+              <label><input type="radio" name="fav" value="1"${r.favorite === 1 ? " checked" : ""}>Photo B</label>
+              <label><input type="radio" name="fav" value="tie"${r.favorite === "tie" ? " checked" : ""}>Tie</label>
+            </div>
+            <p class="control-help">Tracked for your final scorecard at the end.</p>
+          </div>
+        </div>
+        <div class="action-bar">
+          <p class="guess-echo" id="guess-echo">${esc(guessText)}</p>
+          <button type="button" class="cta" id="reveal-btn"${r.guessVidlab === null ? " disabled" : ""}>Reveal models</button>
+        </div>
+      ` : `
+        <div class="reveal-banner ${isCorrect ? "correct" : "swapped"}">
+          <span class="reveal-verdict">${isCorrect ? "Spot on. You guessed right." : "Swapped. They were the other way around."}</span>
+          <p class="reveal-detail">Photo A was <strong>${esc(slots[0].label)}</strong> (${fmtCost(slots[0].cost)}, ${fmtSec(slots[0].elapsed)}). Photo B was <strong>${esc(slots[1].label)}</strong> (${fmtCost(slots[1].cost)}, ${fmtSec(slots[1].elapsed)}). ${esc(favLabel(r.favorite))}</p>
+        </div>
+        <details class="prompt-fold">
+          <summary>View the shared prompt sent to both models</summary>
+          <p>${esc(item.prompt)}</p>
+        </details>
+        <div class="action-bar">
+          <p class="guess-echo">Product ${currentIndex + 1} of ${rounds.length} revealed.</p>
+          <button type="button" class="cta" id="next-btn">${currentIndex + 1 < rounds.length ? "Next product" : "See final summary"}</button>
+        </div>
+      `}
+    </section>
+  `;
+
+  document.getElementById("toggle-refs").addEventListener("click", () => {
+    r.showRefs = !r.showRefs;
+    render();
+  });
+
+  app.querySelectorAll("[data-zoom]").forEach((btn) => {
+    btn.addEventListener("click", () => openZoom(btn.dataset.zoom, btn.dataset.alt));
+  });
+
+  if (!r.revealed) {
+    app.querySelectorAll('input[name="guess"]').forEach((input) => {
+      input.addEventListener("change", () => {
+        r.guessVidlab = Number(input.value);
+        render();
+      });
+    });
+    app.querySelectorAll('input[name="fav"]').forEach((input) => {
+      input.addEventListener("change", () => {
+        r.favorite = input.value === "tie" ? "tie" : Number(input.value);
+      });
+    });
+    document.getElementById("reveal-btn").addEventListener("click", () => {
+      if (r.guessVidlab === null) return;
+      r.revealed = true;
+      render();
+    });
+  } else {
+    document.getElementById("next-btn").addEventListener("click", () => {
+      currentIndex += 1;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      render();
+    });
+  }
+}
+
+function renderSummary() {
+  stepLabel.textContent = "Complete";
+  stepFill.style.width = "100%";
+
+  let correct = 0;
+  let prefGpt = 0;
+  let prefVid = 0;
+  let prefTie = 0;
+  let gptTimes = [], vidTimes = [];
+
+  for (const r of rounds) {
+    const vidIdx = r.slots[0].id === "vidlab" ? 0 : 1;
+    if (r.guessVidlab === vidIdx) correct += 1;
+    if (r.favorite === "tie") prefTie += 1;
+    else if (r.favorite === 0 || r.favorite === 1) {
+      if (r.slots[r.favorite].id === "gpt") prefGpt += 1;
+      else prefVid += 1;
+    }
+    const g = r.item.candidates.find((c) => c.id === "gpt");
+    const v = r.item.candidates.find((c) => c.id === "vidlab");
+    gptTimes.push(g.elapsed);
+    vidTimes.push(v.elapsed);
+  }
+
+  const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const prefVotes = prefGpt + prefVid + prefTie;
+  const prefHeadline = prefVotes === 0
+    ? "No preference selected"
+    : prefGpt > prefVid ? `GPT Image 2 (${prefGpt} of ${prefVotes})`
+    : prefVid > prefGpt ? `VidLab 1.5 (${prefVid} of ${prefVotes})`
+    : `Tied (${prefGpt} each)`;
+
+  app.innerHTML = `
+    <div class="head">
+      <div>
+        <h1>Final results across 5 products</h1>
+        <p class="subtitle">Both models received the exact same high-detail prompt and listing photos for every product.</p>
+      </div>
+      <button type="button" class="cta" id="restart-btn">Reshuffle and test again</button>
+    </div>
+
+    <section class="summary-metrics">
+      <div class="metric">
+        <div class="metric-label">Guess accuracy</div>
+        <div class="metric-val">${correct} / ${rounds.length}</div>
+        <p class="metric-sub">Correctly spotted which model made each image</p>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Visual preference</div>
+        <div class="metric-val">${esc(prefHeadline)}</div>
+        <p class="metric-sub">GPT Image 2: ${prefGpt} · VidLab 1.5: ${prefVid} · Tie: ${prefTie}</p>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Cost and average speed</div>
+        <div class="metric-val">$0.05 vs $0.09</div>
+        <p class="metric-sub">GPT Image 2 avg ${fmtSec(avg(gptTimes))} · VidLab 1.5 avg ${fmtSec(avg(vidTimes))}</p>
+      </div>
+    </section>
+
+    <section class="summary-list">
+      ${rounds.map((r) => {
+        const vidIdx = r.slots[0].id === "vidlab" ? 0 : 1;
+        const right = r.guessVidlab === vidIdx;
+        const g = r.item.candidates.find((c) => c.id === "gpt");
+        const v = r.item.candidates.find((c) => c.id === "vidlab");
+        const pickNote = r.favorite === "tie"
+          ? "Rated tie"
+          : (r.favorite === 0 || r.favorite === 1) ? `Preferred ${r.slots[r.favorite].label}` : "No preference";
+        return `
+          <article class="summary-row">
+            <div class="summary-row-head">
+              <h2>${esc(r.item.name)} (${esc(r.item.variant)})</h2>
+              <span>${right ? "Guessed right" : "Guessed swapped"} · ${esc(pickNote)}</span>
+            </div>
+            <div class="summary-thumbs">
+              <div class="summary-cell src-cell">
+                <button type="button" data-zoom="${esc(r.item.references[0])}" data-alt="Original listing">
+                  <img src="${esc(r.item.references[0])}" alt="Original listing of ${esc(r.item.name)}">
+                </button>
+                <strong>Original listing</strong>
+                <small>Reference input</small>
+              </div>
+              <div class="summary-cell">
+                <button type="button" data-zoom="${esc(g.src)}" data-alt="GPT Image 2">
+                  <img src="${esc(g.src)}" alt="GPT Image 2 photo of ${esc(r.item.name)}">
+                </button>
+                <strong>GPT Image 2</strong>
+                <small>${fmtCost(g.cost)} · ${fmtSec(g.elapsed)} · ${g.width}×${g.height}</small>
+              </div>
+              <div class="summary-cell">
+                <button type="button" data-zoom="${esc(v.src)}" data-alt="VidLab Image 1.5">
+                  <img src="${esc(v.src)}" alt="VidLab Image 1.5 photo of ${esc(r.item.name)}">
+                </button>
+                <strong>VidLab Image 1.5</strong>
+                <small>${fmtCost(v.cost)} · ${fmtSec(v.elapsed)} · ${v.width}×${v.height}</small>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("")}
+    </section>
+  `;
+
+  document.getElementById("restart-btn").addEventListener("click", initRounds);
+  app.querySelectorAll("[data-zoom]").forEach((btn) => {
+    btn.addEventListener("click", () => openZoom(btn.dataset.zoom, btn.dataset.alt));
+  });
+}
+
+function render() {
+  if (currentIndex < rounds.length) renderRound();
+  else renderSummary();
+}
+
+initRounds();
+</script>
+</body>
+</html>
