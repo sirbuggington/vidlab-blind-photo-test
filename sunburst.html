@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPT Image 2.6 Sunburst results</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='16' font-weight='700' fill='%23fff'%3E2.6%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-soft: #eceff3;
+    --ink: #11151c;
+    --muted: #4b5563;
+    --rule: #d9dfe6;
+    --accent: #1d4ed8;
+    --radius: 10px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--ink); font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; min-height: 100dvh; }
+  .topbar { position: sticky; top: 0; z-index: 20; background: rgba(244,245,247,0.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule); }
+  .topbar-inner { max-width: 1200px; margin: 0 auto; padding: 0.85rem clamp(1rem, 3vw, 2rem); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .brand { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.02em; }
+  .view-toggle { display: inline-flex; background: var(--surface-soft); border: 1px solid var(--rule); border-radius: 8px; padding: 3px; gap: 3px; }
+  .view-toggle button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 600 0.8125rem/1.2 inherit; padding: 0.45rem 0.75rem; border-radius: 6px; cursor: pointer; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+  .view-toggle button.active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(17,21,28,0.08); }
+  main { max-width: 1200px; margin: 0 auto; padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) 3.5rem; }
+  .head { padding-bottom: 1.1rem; border-bottom: 1px solid var(--rule); margin-bottom: 1.35rem; }
+  h1 { margin: 0; font-size: clamp(1.45rem, 2.5vw, 1.95rem); letter-spacing: -0.03em; line-height: 1.15; }
+  .lead { margin: 0.35rem 0 0; font-size: 0.9375rem; color: var(--muted); max-width: 68ch; }
+  .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; margin-bottom: 1.5rem; }
+  .metric { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1rem 1.15rem; }
+  .metric-k { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+  .metric-v { margin: 0.3rem 0 0.15rem; font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .metric-s { margin: 0; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .list { display: grid; gap: 1.35rem; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: clamp(1rem, 2.2vw, 1.35rem); display: grid; gap: 1rem; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+  .card-head h2 { margin: 0; font-size: 1.0625rem; letter-spacing: -0.015em; }
+  .sub { margin: 0.2rem 0 0; font-size: 0.8125rem; color: var(--muted); }
+  .stats { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; }
+  body.sunburst-only .grid { grid-template-columns: minmax(0, 360px); }
+  body.sunburst-only .col.compare { display: none; }
+  .col { display: grid; gap: 0.45rem; align-content: start; }
+  .frame { padding: 0; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; aspect-ratio: 9 / 16; width: 100%; background: var(--surface); cursor: zoom-in; display: block; transition: border-color 150ms var(--ease); }
+  .col.primary .frame { border-color: #93b4f6; }
+  .frame:hover { border-color: var(--accent); }
+  .frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .cap { display: flex; justify-content: space-between; align-items: baseline; gap: 0.4rem; flex-wrap: wrap; }
+  .cap strong { font-size: 0.8125rem; }
+  .cap small { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .prompt-fold { border-top: 1px solid var(--rule); padding-top: 0.75rem; }
+  .prompt-fold summary { font-size: 0.8125rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .prompt-fold p { margin: 0.5rem 0 0; font-size: 0.8125rem; line-height: 1.55; color: var(--muted); max-width: 82ch; }
+  .meta-line { color: var(--ink); font-variant-numeric: tabular-nums; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; }
+  .lightbox { border: 0; padding: 0; background: transparent; max-width: min(94vw, 680px); max-height: 92dvh; overflow: visible; }
+  .lightbox::backdrop { background: rgba(17,21,28,0.82); }
+  .lightbox-frame { position: relative; background: #0d1015; border-radius: 10px; overflow: hidden; }
+  .lightbox img { display: block; max-width: min(94vw, 680px); max-height: 86dvh; width: auto; height: auto; object-fit: contain; }
+  .lightbox-close { position: absolute; top: 10px; right: 10px; border: 0; border-radius: 999px; width: 36px; height: 36px; background: rgba(17,21,28,0.78); color: #fff; font: 600 1rem/1 inherit; cursor: pointer; }
+  @media (max-width: 820px) {
+    .metrics { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .col.src { display: none; }
+    body.sunburst-only .grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .view-toggle button, .frame { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">GPT Image 2.6 Sunburst · 5-product test</div>
+    <div class="view-toggle" role="group" aria-label="View mode">
+      <button type="button" class="active" id="btn-compare">Compare all models</button>
+      <button type="button" id="btn-only">Sunburst 2.6 only</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="head">
+    <h1>GPT Image 2.6 Sunburst (2K)</h1>
+    <p class="lead">Generated on Kie using the exact same 5 prompts and listing reference photos from the blind test. Tap any image to view full size.</p>
+  </div>
+  <section class="metrics">
+    <div class="metric">
+      <div class="metric-k">Actual cost per photo</div>
+      <div class="metric-v">$0.0487</div>
+      <p class="metric-s">48.74 credits ($0.2437 total for 5) vs $0.05 GPT-2 · $0.09 VidLab</p>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Average render speed</div>
+      <div class="metric-v">32.8s</div>
+      <p class="metric-s">vs 77.6s GPT Image 2 · 393s VidLab Image 1.5</p>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Output resolution</div>
+      <div class="metric-v">1152 × 2048</div>
+      <p class="metric-s">Native 9:16 portrait (2K tier) · 0 retries or artifacts</p>
+    </div>
+  </section>
+  <section class="list">
+    
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>1. Comfrt Minimalist Hoodie</h2>
+              <p class="sub">Berry · Women's clothing · photo-mirror-selfie</p>
+            </div>
+            <div class="stats">
+              <span>$0.0487</span>
+              <span>30.6s render</span>
+              <span>1152×2048 · 694 KB</span>
+            </div>
+          </div>
+          <div class="grid">
+            <div class="col primary">
+              <button type="button" class="frame" data-zoom="sunburst/01-comfrt-hoodie.jpg" data-alt="Comfrt Minimalist Hoodie (GPT Image 2.6 Sunburst)">
+                <img src="sunburst/01-comfrt-hoodie.jpg" alt="Comfrt Minimalist Hoodie generated by GPT Image 2.6 Sunburst">
+              </button>
+              <div class="cap"><strong>GPT Image 2.6 Sunburst</strong><small>$0.0487 · 30.6s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-97bedb2cd281.jpg" data-alt="Comfrt Minimalist Hoodie (VidLab Image 1.5)">
+                <img src="assets/img-97bedb2cd281.jpg" alt="Comfrt Minimalist Hoodie generated by VidLab Image 1.5">
+              </button>
+              <div class="cap"><strong>VidLab Image 1.5</strong><small>$0.09 · 450s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-818a6b755fd6.jpg" data-alt="Comfrt Minimalist Hoodie (GPT Image 2)">
+                <img src="assets/img-818a6b755fd6.jpg" alt="Comfrt Minimalist Hoodie generated by GPT Image 2">
+              </button>
+              <div class="cap"><strong>GPT Image 2 (Medium)</strong><small>$0.05 · 92s</small></div>
+            </div>
+            <div class="col compare src">
+              <button type="button" class="frame" data-zoom="assets/img-1c73d8c8472e.jpg" data-alt="Comfrt Minimalist Hoodie (Original listing)">
+                <img src="assets/img-1c73d8c8472e.jpg" alt="Comfrt Minimalist Hoodie original TikTok Shop listing">
+              </button>
+              <div class="cap"><strong>Original listing</strong><small>Reference input</small></div>
+            </div>
+          </div>
+          <details class="prompt-fold">
+            <summary>Generation details and shared prompt</summary>
+            <p class="meta-line">Model: <code>gpt-image-2-6/sunburst-image-to-image</code> · Resolution: 2K (9:16) · Task ID: <code>4738fd2b5e8f846eaf2e020f13c231a7</code> · Credits: ~9.73 · End-to-end incl. upload: 32.3s</p>
+            <p>Spontaneous 9:16 vertical iPhone mirror-selfie photo of a woman in her 20s who is visibly different from the listing model, with realistic proportions and a natural stance. She wears the exact Berry Comfrt Minimalist Hoodie - Mega from the listing, with simple neutral bottoms. In a lived-in apartment entryway, with a shoe rack and a casually hung coat in the background, she holds her phone naturally in front of her face. Frame closely enough for the hoodie to dominate while showing its full silhouette, hood, sleeves, cuffs, hem and kangaroo pocket. Match the listing’s exact berry color, oversized cut and drape, material, seams, stitching and subtle tonal chest logo; preserve its precise lettering and placement. Realistic iPhone HDR, soft window daylight, authentic skin and fabric texture, and slightly imperfect handheld framing. Candid and everyday, not posed like an advertisement.</p>
+          </details>
+        </article>
+        
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>2. Pacsun Kaia Low Rise Baggy Jeans</h2>
+              <p class="sub">Light Indigo · Women's clothing · photo-waist-down-bottoms</p>
+            </div>
+            <div class="stats">
+              <span>$0.0488</span>
+              <span>32.7s render</span>
+              <span>1152×2048 · 923 KB</span>
+            </div>
+          </div>
+          <div class="grid">
+            <div class="col primary">
+              <button type="button" class="frame" data-zoom="sunburst/02-pacsun-baggy-jeans.jpg" data-alt="Pacsun Kaia Low Rise Baggy Jeans (GPT Image 2.6 Sunburst)">
+                <img src="sunburst/02-pacsun-baggy-jeans.jpg" alt="Pacsun Kaia Low Rise Baggy Jeans generated by GPT Image 2.6 Sunburst">
+              </button>
+              <div class="cap"><strong>GPT Image 2.6 Sunburst</strong><small>$0.0488 · 32.7s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-33ce56667e56.jpg" data-alt="Pacsun Kaia Low Rise Baggy Jeans (VidLab Image 1.5)">
+                <img src="assets/img-33ce56667e56.jpg" alt="Pacsun Kaia Low Rise Baggy Jeans generated by VidLab Image 1.5">
+              </button>
+              <div class="cap"><strong>VidLab Image 1.5</strong><small>$0.09 · 454s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-c4006b470975.jpg" data-alt="Pacsun Kaia Low Rise Baggy Jeans (GPT Image 2)">
+                <img src="assets/img-c4006b470975.jpg" alt="Pacsun Kaia Low Rise Baggy Jeans generated by GPT Image 2">
+              </button>
+              <div class="cap"><strong>GPT Image 2 (Medium)</strong><small>$0.05 · 72s</small></div>
+            </div>
+            <div class="col compare src">
+              <button type="button" class="frame" data-zoom="assets/img-7317e8b07fbe.jpg" data-alt="Pacsun Kaia Low Rise Baggy Jeans (Original listing)">
+                <img src="assets/img-7317e8b07fbe.jpg" alt="Pacsun Kaia Low Rise Baggy Jeans original TikTok Shop listing">
+              </button>
+              <div class="cap"><strong>Original listing</strong><small>Reference input</small></div>
+            </div>
+          </div>
+          <details class="prompt-fold">
+            <summary>Generation details and shared prompt</summary>
+            <p class="meta-line">Model: <code>gpt-image-2-6/sunburst-image-to-image</code> · Resolution: 2K (9:16) · Task ID: <code>482ba9a0f0d7eed486852011b8ead920</code> · Credits: ~9.752 · End-to-end incl. upload: 35.3s</p>
+            <p>Create a spontaneous vertical 9:16 iPhone UGC try-on photo of a different woman in her 20s wearing the exact Pacsun Kaia Ultimate Low Rise Baggy Jeans from the listing, in light indigo. A friend photographs her standing naturally in a lived-in apartment entryway, with a small shoe rack and everyday clutter in the background. Frame from the hem of a simple fitted top to the floor, cropping out her face and upper body while keeping both sneakers and the full jeans hems visible. The jeans dominate the image. Preserve the listing's exact light blue wash, low-rise waistband, loose baggy leg shape, denim texture, fly, pockets, belt loops, stitching and long hems; retain any original branding exactly as shown, without adding any. Use realistic proportions and natural garment fit, authentic visible skin texture, soft window daylight, realistic iPhone HDR and slightly imperfect handheld framing.</p>
+          </details>
+        </article>
+        
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>3. Cherrybetty Merry Embroidered V-Neck Top</h2>
+              <p class="sub">Dark Green · Women's clothing · photo-graphic-print-focus</p>
+            </div>
+            <div class="stats">
+              <span>$0.0488</span>
+              <span>35.5s render</span>
+              <span>1152×2048 · 920 KB</span>
+            </div>
+          </div>
+          <div class="grid">
+            <div class="col primary">
+              <button type="button" class="frame" data-zoom="sunburst/03-cherrybetty-vneck-top.jpg" data-alt="Cherrybetty Merry Embroidered V-Neck Top (GPT Image 2.6 Sunburst)">
+                <img src="sunburst/03-cherrybetty-vneck-top.jpg" alt="Cherrybetty Merry Embroidered V-Neck Top generated by GPT Image 2.6 Sunburst">
+              </button>
+              <div class="cap"><strong>GPT Image 2.6 Sunburst</strong><small>$0.0488 · 35.5s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-7d4f2d2ec658.jpg" data-alt="Cherrybetty Merry Embroidered V-Neck Top (VidLab Image 1.5)">
+                <img src="assets/img-7d4f2d2ec658.jpg" alt="Cherrybetty Merry Embroidered V-Neck Top generated by VidLab Image 1.5">
+              </button>
+              <div class="cap"><strong>VidLab Image 1.5</strong><small>$0.09 · 303s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-93b692aee216.jpg" data-alt="Cherrybetty Merry Embroidered V-Neck Top (GPT Image 2)">
+                <img src="assets/img-93b692aee216.jpg" alt="Cherrybetty Merry Embroidered V-Neck Top generated by GPT Image 2">
+              </button>
+              <div class="cap"><strong>GPT Image 2 (Medium)</strong><small>$0.05 · 72s</small></div>
+            </div>
+            <div class="col compare src">
+              <button type="button" class="frame" data-zoom="assets/img-2a234274c8e6.jpg" data-alt="Cherrybetty Merry Embroidered V-Neck Top (Original listing)">
+                <img src="assets/img-2a234274c8e6.jpg" alt="Cherrybetty Merry Embroidered V-Neck Top original TikTok Shop listing">
+              </button>
+              <div class="cap"><strong>Original listing</strong><small>Reference input</small></div>
+            </div>
+          </div>
+          <details class="prompt-fold">
+            <summary>Generation details and shared prompt</summary>
+            <p class="meta-line">Model: <code>gpt-image-2-6/sunburst-image-to-image</code> · Resolution: 2K (9:16) · Task ID: <code>3c27379c22f238c4625d706cd58c1e89</code> · Credits: ~9.752 · End-to-end incl. upload: 38.7s</p>
+            <p>Create a spontaneous 9:16 vertical iPhone try-on photo of a woman in her 20s with realistic proportions, different from any listing model, wearing the exact DarkGreen top from the listing. A friend photographs her from neck to upper thighs in a lived-in apartment kitchen, with a dish towel and a few everyday items subtly visible behind her. Her face is naturally out of frame. She stands comfortably facing the camera, arms relaxed, with hair and hands clear of the front design. The top fills most of the frame, including its full hem and cuffs; pair it with simple jeans. Preserve the listing’s exact dark green color, relaxed cut and natural fit, fabric texture, stitching, frayed V-neck, cuffs and layered curved hem. Faithfully reproduce the front artwork: plaid M and RRY with the decorated Christmas tree replacing the E, red script Christmas, snowflakes and holly, matching the reference in placement, scale, colors and stitching. No necklace obscures the design. Natural window daylight, realistic iPhone HDR, authentic skin texture and slightly imperfect handheld framing.</p>
+          </details>
+        </article>
+        
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>4. Old Navy Men's Sherpa Quarter Zip</h2>
+              <p class="sub">Teddy Bear Brown · Men's clothing · men-photo-graphic-print-focus</p>
+            </div>
+            <div class="stats">
+              <span>$0.0488</span>
+              <span>32.8s render</span>
+              <span>1152×2048 · 855 KB</span>
+            </div>
+          </div>
+          <div class="grid">
+            <div class="col primary">
+              <button type="button" class="frame" data-zoom="sunburst/04-old-navy-sherpa.jpg" data-alt="Old Navy Men's Sherpa Quarter Zip (GPT Image 2.6 Sunburst)">
+                <img src="sunburst/04-old-navy-sherpa.jpg" alt="Old Navy Men's Sherpa Quarter Zip generated by GPT Image 2.6 Sunburst">
+              </button>
+              <div class="cap"><strong>GPT Image 2.6 Sunburst</strong><small>$0.0488 · 32.8s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-caeff15f3821.jpg" data-alt="Old Navy Men's Sherpa Quarter Zip (VidLab Image 1.5)">
+                <img src="assets/img-caeff15f3821.jpg" alt="Old Navy Men's Sherpa Quarter Zip generated by VidLab Image 1.5">
+              </button>
+              <div class="cap"><strong>VidLab Image 1.5</strong><small>$0.09 · 456s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-8b8acdc3e90c.jpg" data-alt="Old Navy Men's Sherpa Quarter Zip (GPT Image 2)">
+                <img src="assets/img-8b8acdc3e90c.jpg" alt="Old Navy Men's Sherpa Quarter Zip generated by GPT Image 2">
+              </button>
+              <div class="cap"><strong>GPT Image 2 (Medium)</strong><small>$0.05 · 82s</small></div>
+            </div>
+            <div class="col compare src">
+              <button type="button" class="frame" data-zoom="assets/img-1d3309291bb3.jpg" data-alt="Old Navy Men's Sherpa Quarter Zip (Original listing)">
+                <img src="assets/img-1d3309291bb3.jpg" alt="Old Navy Men's Sherpa Quarter Zip original TikTok Shop listing">
+              </button>
+              <div class="cap"><strong>Original listing</strong><small>Reference input</small></div>
+            </div>
+          </div>
+          <details class="prompt-fold">
+            <summary>Generation details and shared prompt</summary>
+            <p class="meta-line">Model: <code>gpt-image-2-6/sunburst-image-to-image</code> · Resolution: 2K (9:16) · Task ID: <code>c507300100d3cdb0ae419ed2a176e0cd</code> · Credits: ~9.752 · End-to-end incl. upload: 35.4s</p>
+            <p>A spontaneous 9:16 vertical iPhone try-on photo of a different man in his 20s, with a realistic masculine build and natural proportions, wearing the exact Old Navy men's Sherpa Quarter Zip in Teddy Bear Brown from the listing. A friend photographs him straight on from just above the collar to mid-thigh in a lived-in apartment entryway, with a shoe rack and everyday items subtly visible. His face is naturally cropped out; his arms rest comfortably at his sides, hands clear of the artwork. The garment dominates the frame, with its full silhouette, collar, sleeves and hem visible. Match the listing exactly: plush dark-brown sherpa, relaxed cut, stand collar and quarter zipper, and the front bear-and-forest scene in its precise placement, colors, scale and detail, including the dark band beneath it. Preserve the material, seams, stitching and fit without inventing features. Simple neutral trousers complement the pullover. Soft window daylight, realistic iPhone HDR, authentic visible skin texture and slightly imperfect handheld framing; candid and unposed.</p>
+          </details>
+        </article>
+        
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>5. Supermade Men's Skeleton Waffle Sweatshirt</h2>
+              <p class="sub">Black · Men's clothing · men-photo-graphic-print-focus</p>
+            </div>
+            <div class="stats">
+              <span>$0.0488</span>
+              <span>32.6s render</span>
+              <span>1152×2048 · 806 KB</span>
+            </div>
+          </div>
+          <div class="grid">
+            <div class="col primary">
+              <button type="button" class="frame" data-zoom="sunburst/05-supermade-skeleton.jpg" data-alt="Supermade Men's Skeleton Waffle Sweatshirt (GPT Image 2.6 Sunburst)">
+                <img src="sunburst/05-supermade-skeleton.jpg" alt="Supermade Men's Skeleton Waffle Sweatshirt generated by GPT Image 2.6 Sunburst">
+              </button>
+              <div class="cap"><strong>GPT Image 2.6 Sunburst</strong><small>$0.0488 · 32.6s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-105354cad56a.jpg" data-alt="Supermade Men's Skeleton Waffle Sweatshirt (VidLab Image 1.5)">
+                <img src="assets/img-105354cad56a.jpg" alt="Supermade Men's Skeleton Waffle Sweatshirt generated by VidLab Image 1.5">
+              </button>
+              <div class="cap"><strong>VidLab Image 1.5</strong><small>$0.09 · 303s</small></div>
+            </div>
+            <div class="col compare">
+              <button type="button" class="frame" data-zoom="assets/img-45c3862d5dd7.jpg" data-alt="Supermade Men's Skeleton Waffle Sweatshirt (GPT Image 2)">
+                <img src="assets/img-45c3862d5dd7.jpg" alt="Supermade Men's Skeleton Waffle Sweatshirt generated by GPT Image 2">
+              </button>
+              <div class="cap"><strong>GPT Image 2 (Medium)</strong><small>$0.05 · 69s</small></div>
+            </div>
+            <div class="col compare src">
+              <button type="button" class="frame" data-zoom="assets/img-5c5de1e87d89.jpg" data-alt="Supermade Men's Skeleton Waffle Sweatshirt (Original listing)">
+                <img src="assets/img-5c5de1e87d89.jpg" alt="Supermade Men's Skeleton Waffle Sweatshirt original TikTok Shop listing">
+              </button>
+              <div class="cap"><strong>Original listing</strong><small>Reference input</small></div>
+            </div>
+          </div>
+          <details class="prompt-fold">
+            <summary>Generation details and shared prompt</summary>
+            <p class="meta-line">Model: <code>gpt-image-2-6/sunburst-image-to-image</code> · Resolution: 2K (9:16) · Task ID: <code>cf6cfee11cd8e388dc2e0ee108b1be24</code> · Credits: ~9.752 · End-to-end incl. upload: 35.4s</p>
+            <p>Spontaneous 9:16 vertical iPhone try-on photo of a man in his 20s, different from the listing model, with a realistic masculine build and natural proportions, wearing the exact black Supermade skeleton graphic waffle sweatshirt from the listing. In a lived-in apartment entryway with a shoe rack and a jacket hanging nearby, a friend photographs him from neck to mid-thigh, face naturally out of frame. He stands relaxed, facing the camera, arms slightly away from his sides so the front and both sleeve graphics are visible; hands stay clear of the print. The sweatshirt dominates the frame with its full silhouette visible. Match the listing precisely: black waffle material, relaxed crewneck cut, long sleeves, stitching and hem, distressed gray-white ribcage and spine graphic, circled S detail and sleeve bone prints, preserving their exact placement, scale and texture. Pair with plain dark trousers. Soft window daylight, realistic iPhone HDR, authentic visible skin texture and slightly imperfect handheld framing.</p>
+          </details>
+        </article>
+        
+  </section>
+</main>
+<dialog class="lightbox" id="lightbox">
+  <div class="lightbox-frame">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close zoom">×</button>
+    <img id="lightbox-img" alt="Full-size preview">
+  </div>
+</dialog>
+<script>
+const lb = document.getElementById("lightbox");
+const lbImg = document.getElementById("lightbox-img");
+function closeLb() { lb.close(); lbImg.removeAttribute("src"); }
+document.getElementById("lightbox-close").addEventListener("click", closeLb);
+lb.addEventListener("click", (e) => { if (e.target === lb) closeLb(); });
+document.querySelectorAll("[data-zoom]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    lbImg.src = btn.dataset.zoom;
+    lbImg.alt = btn.dataset.alt || "Photo preview";
+    lb.showModal();
+  });
+});
+const btnCompare = document.getElementById("btn-compare");
+const btnOnly = document.getElementById("btn-only");
+btnCompare.addEventListener("click", () => {
+  document.body.classList.remove("sunburst-only");
+  btnCompare.classList.add("active");
+  btnOnly.classList.remove("active");
+});
+btnOnly.addEventListener("click", () => {
+  document.body.classList.add("sunburst-only");
+  btnOnly.classList.add("active");
+  btnCompare.classList.remove("active");
+});
+</script>
+</body>
+</html>
